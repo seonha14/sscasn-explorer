@@ -26,8 +26,8 @@
         --amber:#f0a04b; --shadow:0 10px 30px rgba(0,0,0,.5);
         color-scheme: dark;
       }
-      html{ -webkit-text-size-adjust:100%; }
-      body{ margin:0; background:var(--bg); color:var(--ink); font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; font-size:15px; line-height:1.5; }
+      html{ -webkit-text-size-adjust:100%; font-size:15px; overflow-x:clip; scroll-padding-bottom:6rem; }
+      body{ margin:0; background:var(--bg); color:var(--ink); font-family:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif; font-size:14px; line-height:1.5; overflow-x:clip; }
       .mono{ font-family:"JetBrains Mono",ui-monospace,monospace; }
       a{ color:var(--accent); }
       button{ font:inherit; cursor:pointer; }
@@ -37,7 +37,7 @@
 
       /* ---------- header ---------- */
       .topbar{ position:sticky; top:0; z-index:40; background:color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter:blur(10px); border-bottom:1px solid var(--line); }
-      .topbar-in{ max-width:1120px; margin:0 auto; padding:.5rem 1rem; display:flex; align-items:center; gap:.6rem; }
+      .topbar-in{ max-width:1024px; margin:0 auto; padding:.5rem 1.1rem; display:flex; align-items:center; gap:.6rem; }
       .logomark{ flex:none; width:34px; height:34px; border-radius:9px; background:var(--accent); color:#fff; display:inline-flex; align-items:center; justify-content:center; }
       .brand{ font-weight:800; letter-spacing:-.02em; font-size:1.02rem; white-space:nowrap; }
       .mainnav{ display:flex; gap:.15rem; margin-left:1rem; }
@@ -52,12 +52,12 @@
       .iconbtn.on{ border-color:var(--accent); background:var(--accent-soft); color:var(--accent-strong); }
       .iconbtn.sq{ padding:.35rem .5rem; }
       .dataline{ border-bottom:1px solid var(--line); background:var(--surface); }
-      .dataline-in{ max-width:1120px; margin:0 auto; padding:.42rem 1rem; display:flex; align-items:center; gap:.5rem; font-size:.8rem; color:var(--muted); }
+      .dataline-in{ max-width:1024px; margin:0 auto; padding:.42rem 1.1rem; display:flex; align-items:center; gap:.5rem; font-size:.8rem; color:var(--muted); }
       .dataline .spacer{ flex:1; }
       .dataline a{ font-weight:700; color:var(--ink); text-decoration:none; white-space:nowrap; }
       .dataline a:hover{ color:var(--accent); }
 
-      .wrap{ max-width:1120px; margin:0 auto; padding:0 1rem 5.5rem; }
+      .wrap{ max-width:1024px; margin:0 auto; padding:0 1.1rem 5.5rem; }
       @media (min-width:860px){ .wrap{ padding-bottom:3rem; } }
       .viewtitle{ margin:1.2rem 0 .2rem; font-size:1.35rem; letter-spacing:-.02em; font-weight:800; }
       .viewsub{ margin:0 0 1rem; color:var(--muted); font-size:.9rem; max-width:65ch; }
@@ -88,7 +88,7 @@
       .acwrap{ position:relative; }
 
       /* ---------- layout & filters ---------- */
-      .layout{ display:grid; grid-template-columns:264px minmax(0,1fr); gap:1rem; align-items:start; margin-top:.9rem; }
+      .layout{ display:grid; grid-template-columns:248px minmax(0,1fr); gap:1.1rem; align-items:start; margin-top:.9rem; }
       @media (max-width:920px){ .layout{ grid-template-columns:1fr; } }
       .filters{ background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:.95rem; position:sticky; top:6.4rem; max-height:calc(100dvh - 7.2rem); overflow-y:auto; }
       @media (max-width:920px){
@@ -138,11 +138,11 @@
       .achip button{ border:none; background:none; color:inherit; padding:.05rem .25rem; min-height:1.3rem; border-radius:99px; line-height:1; font-size:.85rem; }
       .resetall{ border:none; background:none; color:var(--muted); font-size:.84rem; font-weight:600; padding:.3rem .4rem; min-height:2rem; }
       .resetall:hover{ color:var(--rose); }
-      .grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
+      .grid{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; }
       @media (max-width:680px){ .grid{ grid-template-columns:1fr; } }
 
       /* ---------- formasi card ---------- */
-      .card{ background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:.8rem .9rem; display:flex; flex-direction:column; gap:.5rem; cursor:pointer; }
+      .card{ background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:.9rem 1rem; display:flex; flex-direction:column; gap:.55rem; cursor:pointer; min-width:0; scroll-margin-bottom:6.5rem; }
       .card:hover{ border-color:color-mix(in srgb, var(--accent) 55%, var(--line)); }
       .card-top{ display:flex; gap:.65rem; align-items:flex-start; }
       .card-top img.logo{ flex:none; width:44px; height:44px; object-fit:contain; border:1px solid var(--line); border-radius:9px; background:#fff; padding:3px; }
@@ -169,8 +169,9 @@
       .badge{ font-size:.72rem; font-weight:600; padding:.18rem .55rem; border-radius:999px; background:var(--surface2); color:var(--ink); border:1px solid var(--line); }
       .badge.b-str{ background:var(--rose-soft); color:var(--rose); border-color:transparent; }
       .badge.b-spec{ background:var(--rose-soft); color:var(--rose); border-color:transparent; }
-      .cmpwrap{ margin-left:auto; display:inline-flex; align-items:center; gap:.45rem; font-size:.84rem; font-weight:600; color:var(--accent); }
-      .cmpbox{ width:21px; height:21px; min-height:21px; border:1.5px solid var(--line); border-radius:6px; background:var(--surface); color:transparent; display:inline-flex; align-items:center; justify-content:center; padding:0; }
+      .cmpwrap{ margin-left:auto; display:inline-flex; align-items:center; gap:.45rem; font-size:.84rem; font-weight:600; color:var(--accent); white-space:nowrap; flex:none; }
+      .cmpbox{ -webkit-appearance:none; appearance:none; flex:none; width:21px; height:21px; min-height:21px; border:1.5px solid var(--line); border-radius:6px; background:var(--surface); color:transparent; display:inline-flex; align-items:center; justify-content:center; padding:0; scroll-margin-bottom:6rem; }
+      .starbtn{ scroll-margin-bottom:6rem; }
       .cmpbox[aria-pressed="true"]{ background:var(--accent); border-color:var(--accent); color:#fff; }
       .card-nums{ display:flex; gap:.8rem; border-top:1px solid var(--line); padding-top:.55rem; }
       .card-nums .num small{ display:block; font-size:.7rem; font-weight:500; color:var(--muted); white-space:nowrap; }
@@ -302,18 +303,26 @@
       .upd .ufoot{ font-size:.82rem; color:var(--muted); margin-top:.45rem; }
 
       /* ---------- linimasa ---------- */
-      .tlcontrols{ display:flex; gap:.6rem; flex-wrap:wrap; margin-bottom:1rem; }
-      .tlcontrols label{ font-size:.78rem; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); display:grid; gap:.3rem; flex:1; min-width:150px; }
-      .tlcontrols select{ background:var(--surface); border:1px solid var(--line); border-radius:9px; padding:.45rem .6rem; font-size:.9rem; text-transform:none; letter-spacing:0; font-weight:500; color:var(--ink); }
-      .tlgroup{ background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:1rem; margin-bottom:.8rem; }
-      .tlgroup h3{ margin:0; font-size:1rem; font-weight:700; letter-spacing:-.01em; }
+      .tlcontrols{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem; margin-bottom:1rem; }
+      @media (max-width:480px){ .tlcontrols{ grid-template-columns:1fr; } }
+      .tlcontrols .fgroup{ margin-bottom:0; min-width:0; }
+      .tlcontrols select{ min-width:0; }
+      .tlgroup{ background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:1rem; margin-bottom:.8rem; min-width:0; }
+      .tlgroup h3{ margin:0; font-size:1rem; font-weight:700; letter-spacing:-.01em; overflow-wrap:anywhere; }
       .tlgroup .tsub{ font-size:.83rem; color:var(--muted); margin-top:.15rem; }
       .tlgroup .thead{ display:flex; gap:.7rem; align-items:flex-start; flex-wrap:wrap; margin-bottom:.8rem; }
+      .tlgroup .thead > div:first-child{ flex:1; min-width:0; }
+      @media (max-width:560px){
+        .tlgroup .thead{ flex-direction:column; }
+        .tlgroup .thead > div:first-child{ flex:none; width:100%; }
+        .tlgroup .thead .spacer{ display:none; }
+      }
       .tlgroup .thead .spacer{ flex:1; }
       .tl-inst{ display:flex; flex-wrap:wrap; gap:.35rem; margin-top:.45rem; }
-      .tl-inst span{ font-size:.74rem; font-weight:600; background:var(--surface2); border:1px solid var(--line); border-radius:999px; padding:.16rem .55rem; }
+      .tl-inst span{ font-size:.74rem; font-weight:600; background:var(--surface2); border:1px solid var(--line); border-radius:999px; padding:.16rem .55rem; max-width:100%; overflow-wrap:anywhere; }
       .timeline{ position:relative; margin-left:.45rem; padding-left:1.35rem; border-left:2px solid var(--line); display:grid; gap:.95rem; }
-      .tl-item{ position:relative; }
+      .tl-item{ position:relative; min-width:0; }
+      .tl-item .tn, .tl-item .td{ overflow-wrap:anywhere; }
       .tl-item::before{ content:""; position:absolute; left:calc(-1.35rem - 6px); top:.28rem; width:10px; height:10px; border-radius:50%; background:var(--surface); border:2.5px solid var(--muted); }
       .tl-item.done::before{ border-color:var(--muted); background:var(--muted); }
       .tl-item.now::before{ border-color:var(--accent); background:var(--accent); box-shadow:0 0 0 4px var(--accent-soft); }
@@ -552,12 +561,14 @@
         <h1 class="viewtitle">Linimasa</h1>
         <p class="viewsub">Jadwal tahapan tiap rekrutmen CASN 2026 dari data SSCASN BKN. Status dihitung dari tanggal hari ini.</p>
         <div class="tlcontrols">
-          <label>Seleksi
+          <div class="fgroup">
+            <label class="flabel" for="tlEventSel">Seleksi</label>
             <select id="tlEventSel"><option value="">Semua seleksi</option></select>
-          </label>
-          <label>Instansi
+          </div>
+          <div class="fgroup">
+            <label class="flabel" for="tlInstSel">Instansi</label>
             <select id="tlInstSel"><option value="">Semua instansi</option></select>
-          </label>
+          </div>
         </div>
         <div id="tlList"><div class="loading">Memuat jadwal tahapan…<div class="bar-load"><i></i></div></div></div>
         <div class="aboutbox">
@@ -2146,7 +2157,7 @@ window.__FORMASI_GZ__ = "H4sIAAAAAAACA+S965LjOJYm+Cqy/DEZaRaRmRFZ1V3V/+gpT3eGXHJ
         '</div>';
       }).join("");
       return '<div class="tlgroup">' +
-        '<div class="thead"><div><h3>' + esc(g.event) + (g.tahun ? ' ' + esc(g.tahun) : '') + '</h3>' +
+        '<div class="thead"><div><h3>' + esc(g.event) + (g.tahun && String(g.event).indexOf(g.tahun) === -1 ? ' ' + esc(g.tahun) : '') + '</h3>' +
         '<div class="tsub">' + g.tahapan.length + ' tahapan · ' + esc(rangeTxt) + '</div>' + instHTML + '</div>' +
         '<div class="spacer"></div>' +
         '<button type="button" class="btn" data-ics="' + gi + '"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M12 13v6M9 16h6"/></svg>Tambah ke kalender</button></div>' +
