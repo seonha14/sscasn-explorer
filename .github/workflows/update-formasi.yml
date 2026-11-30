@@ -24,10 +24,28 @@ jobs:
         run: python3 scripts/fetch-formasi.py
 
       - name: Commit kalau ada perubahan
+        id: commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add formasi.json
           # cuma commit kalau filenya berubah, biar nggak spam commit kosong
-          git diff --cached --quiet || git commit -m "Update formasi: $(date -u +%Y-%m-%d)"
-          git push
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "Update formasi: $(date -u +%Y-%m-%d)"
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Siapkan folder deploy Cloudflare
+        if: steps.commit.outputs.changed == 'true'
+        run: mkdir -p public && cp index.html formasi.json public/
+
+      - name: Deploy ulang ke Cloudflare Pages
+        if: steps.commit.outputs.changed == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy public --project-name=sscasn-explorer --branch=sans --commit-dirty=true
