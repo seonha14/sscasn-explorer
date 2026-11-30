@@ -19,15 +19,8 @@
         --slate:#40536b; --slate-soft:#e6ebf1; --shadow:0 10px 30px rgba(23,33,27,.12);
         color-scheme: light;
       }
-      @media (prefers-color-scheme: dark){
-        :root:not([data-theme="light"]){
-          --bg:#0d120f; --surface:#151c18; --surface2:#1b241f; --ink:#e9eee9;
-          --muted:#9caea2; --line:#28332c; --accent:#3cb98c; --accent-soft:#143327; --accent-ink:#08130d;
-          --gold:#e3b34e; --gold-soft:#2e2410; --rose:#ef8a7a; --rose-soft:#331a15;
-          --slate:#9db8d4; --slate-soft:#1a2431; --shadow:0 10px 30px rgba(0,0,0,.5);
-          color-scheme: dark;
-        }
-      }
+      /* Tema default: terang. Mode gelap hanya aktif kalau pengguna
+         menyalakannya sendiri lewat tombol Tema (data-theme="dark"). */
       :root[data-theme="dark"]{
         --bg:#0d120f; --surface:#151c18; --surface2:#1b241f; --ink:#e9eee9; --muted:#9caea2;
         --line:#28332c; --accent:#3cb98c; --accent-soft:#143327; --accent-ink:#08130d;
@@ -213,7 +206,16 @@
       footer .step b{ color:var(--ink); display:block; margin-bottom:.2rem; font-size:.9rem; }
       footer .step code{ font-family:"IBM Plex Mono",monospace; font-size:.76rem; background:var(--surface2); padding:.08rem .35rem; border-radius:4px; overflow-wrap:anywhere; }
       footer p{ max-width:75ch; }
+      footer .madewith{ text-align:center; margin:1.8rem auto 0; font-size:.85rem; }
     </style>
+    <script>
+      // Tema pilihan pengguna di sesi ini (kalau ada) dipasang sebelum halaman
+      // digambar supaya tidak berkedip. Tanpa simpanan, tema default terang.
+      try {
+        var savedTheme = sessionStorage.getItem("sscasan-theme");
+        if(savedTheme === "dark" || savedTheme === "light") document.documentElement.setAttribute("data-theme", savedTheme);
+      } catch(e){}
+    </script>
   </head>
   <body>
     <header class="topbar">
@@ -353,6 +355,7 @@
         </div>
         <p id="footSource">Sumber data: SSCASN BKN (sscasn.bkn.go.id/daftar-formasi).</p>
         <p><strong>Penting:</strong> halaman ini buatan pribadi untuk eksplorasi data, <strong>bukan situs resmi BKN</strong>. Pendaftaran resmi hanya melalui <a href="https://sscasn.bkn.go.id" target="_blank" rel="noopener">sscasn.bkn.go.id</a>. Karena datanya snapshot, formasi bisa berubah di situs resmi setelah tanggal pengambilan di atas.</p>
+        <p class="madewith">made with love by snh</p>
       </footer>
     </div>
 
@@ -626,12 +629,12 @@
     });
   }
 
-  /* ---------- theme ---------- */
+  /* ---------- theme (default terang; pilihan disimpan per sesi) ---------- */
   $("themeBtn").addEventListener("click", function(){
     var root = document.documentElement;
-    var cur = root.getAttribute("data-theme");
-    var darkNow = cur === "dark" || (!cur && window.matchMedia("(prefers-color-scheme: dark)").matches);
-    root.setAttribute("data-theme", darkNow ? "light" : "dark");
+    var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { sessionStorage.setItem("sscasan-theme", next); } catch(e){}
   });
 
   /* ---------- mobile filter toggle ---------- */
@@ -640,7 +643,85 @@
     var open = f.classList.toggle("open");
     this.setAttribute("aria-expanded", open ? "true" : "false");
     this.lastChild.textContent = open ? " Sembunyikan filter " : " Tampilkan filter ";
+    saveState();
   });
+
+  /* ---------- simpan & pulihkan keadaan halaman ----------
+     Kata kunci, filter, urutan, jumlah yang ditampilkan, daftar banding,
+     drawer/modal yang terbuka, dan posisi scroll disimpan di sessionStorage
+     (penyimpanan sesi tab ini saja — hilang saat tab ditutup). Kalau halaman
+     sampai termuat ulang setelah pengguna pindah ke aplikasi lain, tampilannya
+     dipulihkan persis seperti saat ditinggalkan, bukan reset ke awal.
+     Saat tab hanya disembunyikan lalu terlihat lagi, tidak ada unduh ulang
+     data dan tidak ada reset state sama sekali. */
+  var SS_KEY = "sscasan-ui-v1";
+  var openDetailId = null, cmpOpen = false;
+  function readSaved(){
+    try { return JSON.parse(sessionStorage.getItem(SS_KEY) || "null"); } catch(e){ return null; }
+  }
+  function saveState(){
+    try {
+      sessionStorage.setItem(SS_KEY, JSON.stringify({
+        q: $("q").value, jurusan: $("jurusan").value, lokasi: $("lokasi").value,
+        usia: $("usia").value, instansiCari: $("instansiCari").value,
+        eventSel: $("eventSel").value, gajiMin: $("gajiMin").value, sortSel: $("sortSel").value,
+        pengadaan: Object.keys(pengadaanSel), jenis: Object.keys(jenisSelSet),
+        instansi: Object.keys(instansiSelSet), khusus: Object.keys(khususSel),
+        shown: shown, compare: compare.slice(),
+        detail: openDetailId, cmpOpen: cmpOpen,
+        filtersOpen: $("filters").classList.contains("open"),
+        scroll: window.scrollY || window.pageYOffset || 0
+      }));
+    } catch(e){}
+  }
+  var scrollTick = false;
+  window.addEventListener("scroll", function(){
+    if(scrollTick) return;
+    scrollTick = true;
+    setTimeout(function(){ scrollTick = false; saveState(); }, 250);
+  }, { passive:true });
+  window.addEventListener("pagehide", saveState);
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState === "hidden") saveState();
+    // kembali terlihat: sengaja tidak melakukan apa-apa — tanpa fetch ulang,
+    // tanpa reset; semua state masih utuh di memori.
+  });
+  function restoreSel(obj, keys, containerId){
+    (keys || []).forEach(function(i){
+      obj[i] = true;
+      var row = document.querySelector("#" + containerId + ' .checkrow[data-i="' + i + '"]');
+      if(row) row.setAttribute("aria-pressed", "true");
+    });
+  }
+  function restoreState(){
+    var s = readSaved();
+    if(!s) return null;
+    $("q").value = s.q || "";
+    $("jurusan").value = s.jurusan || "";
+    $("lokasi").value = s.lokasi || "";
+    $("usia").value = s.usia || "";
+    $("instansiCari").value = s.instansiCari || "";
+    if(s.instansiCari){
+      var q = String(s.instansiCari).trim().toLowerCase();
+      Array.prototype.forEach.call($("instansiList").children, function(row){
+        row.hidden = row.querySelector(".lbl").textContent.toLowerCase().indexOf(q) === -1;
+      });
+    }
+    $("eventSel").value = s.eventSel || "";
+    $("gajiMin").value = s.gajiMin || "0";
+    $("sortSel").value = s.sortSel || "butuh";
+    restoreSel(pengadaanSel, s.pengadaan, "pengadaanList");
+    restoreSel(jenisSelSet, s.jenis, "jenisList");
+    restoreSel(instansiSelSet, s.instansi, "instansiList");
+    restoreSel(khususSel, s.khusus, "khususList");
+    compare = (s.compare || []).filter(function(id){ return byId[id]; }).slice(0, 4);
+    if(s.filtersOpen){
+      $("filters").classList.add("open");
+      $("filterToggle").setAttribute("aria-expanded", "true");
+      $("filterToggle").lastChild.textContent = " Sembunyikan filter ";
+    }
+    return s;
+  }
 
   /* ---------- load ---------- */
   // Utamakan formasi.json di folder yang sama dengan halaman ini (file yang
@@ -662,7 +743,17 @@
       DATA = d; DICT = d.dict; ROWS = d.rows;
       ROWS.forEach(function(r){ byId[r.id] = r; });
       initUI(d);
+      var saved = restoreState();
       applyFilters();
+      if(saved){
+        if(saved.shown && saved.shown > shown){ shown = saved.shown; render(); }
+        updateTray();
+        if(saved.detail && byId[saved.detail]) openDetail(saved.detail);
+        else if(saved.cmpOpen && compare.length >= 2) $("trayGo").click();
+        if(saved.scroll){
+          requestAnimationFrame(function(){ window.scrollTo(0, saved.scroll); });
+        }
+      }
     })
     .catch(function(err){
       $("results").innerHTML = '<div class="empty"><b>Gagal memuat data formasi</b>File snapshot tidak bisa diunduh (' + esc(err.message) + '). Coba muat ulang halaman ini.</div>';
@@ -777,8 +868,11 @@
     $("q").value = ""; $("jurusan").value = ""; $("lokasi").value = ""; $("usia").value = "";
     $("eventSel").value = ""; $("instansiCari").value = "";
     $("gajiMin").value = "0"; $("sortSel").value = "butuh";
-    pengadaanSel = {}; jenisSelSet = {}; instansiSelSet = {};
-    Object.keys(khususSel).forEach(function(k){ delete khususSel[k]; });
+    // kosongkan di tempat (bukan ganti objek) supaya handler checklist yang
+    // memegang referensi objek-objek ini tetap bekerja setelah reset
+    [pengadaanSel, jenisSelSet, instansiSelSet, khususSel].forEach(function(o){
+      Object.keys(o).forEach(function(k){ delete o[k]; });
+    });
     Array.prototype.forEach.call(document.querySelectorAll(".checkrow"), function(b){
       b.setAttribute("aria-pressed","false");
       b.hidden = false;
@@ -892,6 +986,7 @@
     if(!filtered.length){
       $("results").innerHTML = '<div class="empty"><b>Tidak ada formasi yang cocok</b>Coba longgarkan filter — misalnya kosongkan jurusan, turunkan gaji minimal, atau reset semua filter.</div>';
       $("moreBtn").hidden = true;
+      saveState();
       return;
     }
     var html = '<div class="grid">' + filtered.slice(0, shown).map(cardHTML).join("") + '</div>';
@@ -901,6 +996,7 @@
       $("moreBtn").textContent = "Muat lebih banyak (" + fmtNum(filtered.length - shown) + " lagi)";
     }
     bindCards();
+    saveState();
   }
 
   function bindCards(){
@@ -965,6 +1061,8 @@
       '<div class="dsec"><p class="hint mono">ID formasi: ' + esc(d.id) + '</p></div>';
     $("drawer").classList.add("show");
     $("overlay").classList.add("show");
+    openDetailId = id;
+    saveState();
     $("drawerClose").addEventListener("click", closeAll);
     $("drawerCmp").addEventListener("click", function(){ toggleCompare(id); openDetail(id); render(); });
     $("drawer").scrollTop = 0;
@@ -973,6 +1071,9 @@
     $("drawer").classList.remove("show");
     $("cmpModal").classList.remove("show");
     $("overlay").classList.remove("show");
+    openDetailId = null;
+    cmpOpen = false;
+    saveState();
   }
   $("overlay").addEventListener("click", closeAll);
   document.addEventListener("keydown", function(e){ if(e.key === "Escape") closeAll(); });
@@ -1031,6 +1132,8 @@
     $("cmpBody").innerHTML = html;
     $("cmpModal").classList.add("show");
     $("overlay").classList.add("show");
+    cmpOpen = true;
+    saveState();
   });
   $("cmpClose").addEventListener("click", closeAll);
 })();
