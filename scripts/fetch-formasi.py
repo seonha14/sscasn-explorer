@@ -7,6 +7,29 @@ import json, urllib.request, datetime, pathlib, sys
 
 API = "https://api-rekrutmen.bkn.go.id/portal/api/spf"
 OUT = pathlib.Path(__file__).resolve().parent.parent / "formasi.json"
+UPDATES = pathlib.Path(__file__).resolve().parent.parent / "updates.json"
+TAHAPAN_FLAG = pathlib.Path(__file__).resolve().parent.parent / "tahapan_changed.txt"
+
+def signature(d, r):
+    """Tanda tangan satu formasi yang sudah di-decode (bukan indeks dict),
+    supaya perubahan teks (mis. nama lokasi) ikut terdeteksi sebagai diubah."""
+    jur = tuple(d["jurusan"][i] for i in r.get("jur", []))
+    req = tuple((d["persyaratan"][p[0]], bool(p[1])) for p in r.get("req", []))
+    jd = d["jobdesc"][r["jd"]] if r.get("jd", -1) >= 0 else None
+    g = tuple(r["g"]) if r.get("g") else None
+    return (
+        r["n"], d["instansi"][r["i"]], d["pengadaan"][r["p"]], r["jf"],
+        d["jabatan"][r["j"]], d["lokasi"][r["l"]], tuple(r["u"]), g,
+        bool(r["str"]), jur, req, jd, r.get("gp"),
+    )
+
+def load_updates():
+    if UPDATES.exists():
+        try:
+            return json.loads(UPDATES.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {"version": 1, "refreshCron": "0 * * * *", "lastChecked": None, "total": 0, "updates": []}
 
 def dedup(values):
     idx, out = {}, []
@@ -18,6 +41,13 @@ def dedup(values):
 
 def main():
     print("Fetch", API)
+    # Simpan data lama dulu — dipakai untuk menghitung diff (baru/dihapus/diubah)
+    old = None
+    if OUT.exists():
+        try:
+            old = json.loads(OUT.read_text(encoding="utf-8"))
+        except Exception as e:
+            print("Gagal baca formasi.json lama:", e)
     req = urllib.request.Request(API, headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) SSCASN-Explorer/1.0"})
     with urllib.request.urlopen(req, timeout=120) as r:
         raw = json.load(r)
@@ -99,6 +129,62 @@ def main():
     print(f"Tulis {OUT} : {len(rows)} rows, {OUT.stat().st_size/1024/1024:.2f} MB")
     print(f"Total kebutuhan: {sum(r['jumlah'] for r in data)}")
     print(f"Dict: instansi {len(instansi)}, jabatan {len(jabatan)}, jurusan {len(jurusan)}, lokasi {len(lokasi)}")
+
+    # --- Riwayat pembaruan (ala Januy /api/updates): hanya sinkron yang mengubah data ---
+    now = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
+    total_kebutuhan = sum(r["jumlah"] for r in data)
+    tahapan_changed = False
+    try:
+        tahapan_changed = TAHAPAN_FLAG.read_text(encoding="utf-8").strip() == "true"
+    except Exception:
+        pass
+    new_sigs = {r["id"]: signature(out["dict"], r) for r in rows}
+    if old is None:
+        entry = {"at": now, "status": "initial", "rows": len(rows), "kebutuhan": total_kebutuhan,
+                 "instansi": len(instansi), "tahapanChanged": tahapan_changed,
+                 "added": len(rows), "removed": 0, "modified": 0,
+                 "rowsDelta": len(rows), "kebutuhanDelta": total_kebutuhan, "instansiChanges": []}
+        changed = True
+    else:
+        old_sigs = {r["id"]: signature(old["dict"], r) for r in old["rows"]}
+        added_ids = set(new_sigs) - set(old_sigs)
+        removed_ids = set(old_sigs) - set(new_sigs)
+        modified_ids = {i for i in set(new_sigs) & set(old_sigs) if new_sigs[i] != old_sigs[i]}
+        old_kebutuhan = sum(r["n"] for r in old["rows"])
+        # Perubahan per instansi
+        def per_instansi(rows_, d):
+            agg = {}
+            for r in rows_:
+                name = d["instansi"][r["i"]]
+                a = agg.setdefault(name, [0, 0])
+                a[0] += 1
+                a[1] += r["n"]
+            return agg
+        new_agg = per_instansi(rows, out["dict"])
+        old_agg = per_instansi(old["rows"], old["dict"])
+        inst_changes = []
+        for name in sorted(set(new_agg) - set(old_agg)):
+            inst_changes.append({"instansi": name, "formasi": new_agg[name][0], "kebutuhan": new_agg[name][1], "baru": True})
+        for name in sorted(set(old_agg) - set(new_agg)):
+            inst_changes.append({"instansi": name, "formasi": old_agg[name][0], "kebutuhan": old_agg[name][1], "dihapus": True})
+        changed = bool(added_ids or removed_ids or modified_ids or tahapan_changed)
+        entry = {"at": now, "status": "changed" if changed else "unchanged",
+                 "rows": len(rows), "kebutuhan": total_kebutuhan,
+                 "instansi": len(instansi), "tahapanChanged": tahapan_changed,
+                 "added": len(added_ids), "removed": len(removed_ids), "modified": len(modified_ids),
+                 "rowsDelta": len(rows) - len(old["rows"]), "kebutuhanDelta": total_kebutuhan - old_kebutuhan,
+                 "instansiChanges": inst_changes}
+        print(f"Diff: +{len(added_ids)} baru, -{len(removed_ids)} dihapus, ~{len(modified_ids)} diubah, kebutuhan {total_kebutuhan - old_kebutuhan:+d}")
+    if changed:
+        log = load_updates()
+        log["updates"].append(entry)
+        log["updates"] = log["updates"][-200:]
+        log["lastChecked"] = now
+        log["total"] = len(log["updates"])
+        UPDATES.write_text(json.dumps(log, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        print(f"Riwayat ditambah: {entry['at']} status={entry['status']} rows={entry['rows']}")
+    else:
+        print("Tidak ada perubahan data — riwayat tidak ditambah.")
 
 if __name__ == "__main__":
     main()
