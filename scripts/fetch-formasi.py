@@ -10,6 +10,37 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / "formasi.json"
 UPDATES = pathlib.Path(__file__).resolve().parent.parent / "updates.json"
 TAHAPAN_FLAG = pathlib.Path(__file__).resolve().parent.parent / "tahapan_changed.txt"
 
+# Peta nama instansi (persis seperti di API BKN) -> file logo lokal.
+# File-file ini juga ada di sscasn.bkn.go.id dengan path yang sama, jadi
+# situs bisa fallback ke BKN kalau file lokal tidak ada. Nama yang tidak
+# ada di peta ini -> "" (situs pakai logo Garuda bawaan).
+# Catatan: nama di data BKN kadang beda dari nama file (mis. data bilang
+# "Kejaksaan Republik Indonesia" tapi file-nya logo_kejaksaan_agung_...).
+INSTANSI_LOGO = {
+    "Kementerian Sosial": "assets/logo/logo_kemensos.webp",
+    "Badan Gizi Nasional": "assets/logo/casn_phtc_2026/logo_badan_gizi_nasional_bgn.webp",
+    "Badan Intelijen Negara": "assets/logo/casn_phtc_2026/logo_badan_intelijen_negara_bin.webp",
+    "Badan Pemeriksa Keuangan": "assets/logo/casn_phtc_2026/logo_badan_pemeriksa_keuangan_bpk.webp",
+    "Badan Pengawasan Keuangan dan Pembangunan": "assets/logo/casn_phtc_2026/logo_badan_pengawasan_keuangan_dan_pembangunan_bpkp.webp",
+    "Badan Pusat Statistik": "assets/logo/casn_phtc_2026/logo_badan_pusat_statistik_bps.webp",
+    "Badan Siber dan Sandi Negara": "assets/logo/casn_phtc_2026/logo_badan_siber_dan_sandi_negara_bssn.webp",
+    "Kejaksaan Republik Indonesia": "assets/logo/casn_phtc_2026/logo_kejaksaan_agung_kejagung.webp",
+    "Kementerian Agama": "assets/logo/casn_phtc_2026/logo_kementerian_agama_kemenag.webp",
+    "Kementerian Hak Asasi Manusia": "assets/logo/casn_phtc_2026/logo_kementerian_hak_asasi_manusia_kemenham.webp",
+    "Kementerian Hukum": "assets/logo/casn_phtc_2026/logo_kementerian_hukum_kemenkum.webp",
+    "Kementerian Imigrasi dan Pemasyarakatan": "assets/logo/casn_phtc_2026/logo_kementerian_imigrasi_dan_pemasyarakatan_kemenimipas.webp",
+    "Kementerian Kehutanan": "assets/logo/casn_phtc_2026/logo_kementerian_kehutanan_kemenhut.webp",
+    "Kementerian Kelautan dan Perikanan": "assets/logo/casn_phtc_2026/logo_kementerian_kelautan_dan_perikanan_kkp.webp",
+    "Kementerian Kependudukan Dan Pembangunan Keluarga/Badan Kependudukan Dan Keluarga Berencana Nasional": "assets/logo/casn_phtc_2026/logo_kementerian_kependudukan_dan_pembangunan_keluarga_kemendukbangga.webp",
+    "Kementerian Kesehatan": "assets/logo/casn_phtc_2026/logo_kementerian_kesehatan_kemenkes.webp",
+    "Kementerian Keuangan": "assets/logo/casn_phtc_2026/logo_kementerian_keuangan_kemenkeu.webp",
+    "Kementerian Koperasi": "assets/logo/casn_phtc_2026/logo_kementerian_koperasi_kemenkop.webp",
+    "Kementerian Luar Negeri": "assets/logo/casn_phtc_2026/logo_kementerian_luar_negeri_kemlu.webp",
+    "Kementerian Pertanian": "assets/logo/casn_phtc_2026/logo_kementerian_pertanian_kementan.webp",
+    "Kepolisian Negara": "assets/logo/casn_phtc_2026/logo_kepolisian_negara_republik_indonesia_polri.webp",
+    "Mahkamah Agung RI": "assets/logo/casn_phtc_2026/logo_mahkamah_agung_ma.webp",
+}
+
 def signature(d, r):
     """Tanda tangan satu formasi yang sudah di-decode (bukan indeks dict),
     supaya perubahan teks (mis. nama lokasi) ikut terdeteksi sebagai diubah."""
@@ -115,6 +146,7 @@ def main():
         "dict": {
             "events": [{"id": k[0], "nama": k[1]} for k in events],
             "instansi": instansi,
+            "instansiLogo": [INSTANSI_LOGO.get(n, "") for n in instansi],
             "pengadaan": pengadaan,
             "jenis": jenis_list,
             "jabatan": jabatan,
