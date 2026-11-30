@@ -169,6 +169,7 @@
       .badge{ font-size:.72rem; font-weight:600; padding:.18rem .55rem; border-radius:999px; background:var(--surface2); color:var(--ink); border:1px solid var(--line); }
       .badge.b-str{ background:var(--rose-soft); color:var(--rose); border-color:transparent; }
       .badge.b-spec{ background:var(--rose-soft); color:var(--rose); border-color:transparent; }
+      .badge.b-tes{ background:var(--accent-soft); color:var(--accent-strong); border-color:transparent; }
       .cmpwrap{ margin-left:auto; display:inline-flex; align-items:center; gap:.45rem; font-size:.84rem; font-weight:600; color:var(--accent); white-space:nowrap; flex:none; }
       .cmpbox{ -webkit-appearance:none; appearance:none; flex:none; width:21px; height:21px; min-height:21px; border:1.5px solid var(--line); border-radius:6px; background:var(--surface); color:transparent; display:inline-flex; align-items:center; justify-content:center; padding:0; scroll-margin-bottom:6rem; }
       .starbtn{ scroll-margin-bottom:6rem; }
@@ -468,6 +469,12 @@
             </div>
 
             <div class="fgroup">
+              <span class="flabel" id="tesLabel">Tes yang akan dilaksanakan</span>
+              <div class="checklist" id="tesList" role="group" aria-labelledby="tesLabel"></div>
+              <p class="hint">Dikenali dari jadwal tahapan resmi tiap rekrutmen pada data SSCASN BKN.</p>
+            </div>
+
+            <div class="fgroup">
               <label class="flabel" for="usia">Usia</label>
               <input type="number" id="usia" min="15" max="70" placeholder="Umur saya, cth: 24" inputmode="numeric" />
               <button type="button" class="switchrow" id="usiaToggle" aria-pressed="true"><span class="sw" aria-hidden="true"></span><span class="lbl">Sembunyikan formasi di luar batas usia</span></button>
@@ -667,6 +674,57 @@ window.__FORMASI_GZ__ = "H4sIAAAAAAACA+S965LjOJYm+Cqy/DEZaRaRmRFZ1V3V/+gpT3eGXHJ
   var CAT_FILTERS = CAT_DEFS.concat([{ key:"none", label:"Tanpa syarat khusus", short:"" }]);
   var persCats = [], rowSpecKeys = [], rowToeflScores = [];
 
+  /* ---------- tes per rekrutmen: diturunkan dari nama tahapan di tahapan.json ----------
+     API BKN tidak punya field jenis tes per formasi; klasifikasinya dibaca dari
+     nama tahap "Pelaksanaan ..." pada jadwal tahapan rekrutmen yang sama
+     (formasi.r = rekrutmenId). Rekrutmen yang tidak ada di tahapan.json tidak
+     diklasifikasikan sama sekali — tanpa badge, tanpa tebakan. */
+  var TES_DEFS = [
+    { key:"skd", label:"SKD / Seleksi Kompetensi", badge:"SKD" },
+    { key:"skbcat", label:"SKB CAT", badge:"SKB CAT" },
+    { key:"skbtambahan", label:"SKB Tambahan (non CAT)", badge:"SKB Tambahan" }
+  ];
+  var TES_BY_KEY = {};
+  TES_DEFS.forEach(function(d){ TES_BY_KEY[d.key] = d; });
+  var tesByRek = {};
+  function buildTesMap(){
+    tesByRek = {};
+    if(!TAHAPAN || !Array.isArray(TAHAPAN.rekrutmen)) return;
+    TAHAPAN.rekrutmen.forEach(function(rk){
+      var t = {};
+      (rk.tahapan || []).forEach(function(tp){
+        var n = String(tp.nama || "").toLowerCase();
+        if(n.indexOf("pelaksanaan") !== 0) return;
+        if(/non\s*cat/.test(n)) t.skbtambahan = true;
+        else if(n.indexOf("cat") !== -1 && /(skb|skt)/.test(n)) t.skbcat = true;
+        if(/(skd|selkom)/.test(n) && !/(skb|skt)/.test(n)) t.skd = true;
+      });
+      if(Object.keys(t).length) tesByRek[rk.rekrutmenId] = t;
+    });
+  }
+  function tesFreq(){
+    var f = TES_DEFS.map(function(){ return 0; });
+    ROWS.forEach(function(r){
+      var t = tesByRek[r.r]; if(!t) return;
+      TES_DEFS.forEach(function(d, i){ if(t[d.key]) f[i]++; });
+    });
+    return f;
+  }
+  function refreshTesCounts(){
+    var f = tesFreq();
+    Array.prototype.forEach.call($("tesList").querySelectorAll(".checkrow"), function(b, i){
+      var c = b.querySelector(".cnt");
+      if(c) c.textContent = fmtNum(f[i] || 0);
+    });
+  }
+  function tesBadgesHTML(r){
+    var t = tesByRek[r.r];
+    if(!t) return "";
+    return TES_DEFS.filter(function(d){ return t[d.key]; }).map(function(d){
+      return '<span class="badge b-tes">' + d.badge + '</span>';
+    }).join("");
+  }
+
   /* ---------- pengumuman resmi per instansi (tautan terverifikasi 30 Nov 2026) ---------- */
   var PENGUMUMAN = {
     "Kementerian Sosial": { no:"No. 1995 & 1996/1/KP.01.01/06/2026", links:[
@@ -826,7 +884,7 @@ window.__FORMASI_GZ__ = "H4sIAAAAAAACA+S965LjOJYm+Cqy/DEZaRaRmRFZ1V3V/+gpT3eGXHJ
   var S = {
     view: "jelajah",
     jurusanku: [],            // nama jurusan (string, apa adanya dari dict / ketikan)
-    peng: {}, jen: {}, ins: {}, prov: {}, kab: {}, khusus: {},
+    peng: {}, jen: {}, ins: {}, prov: {}, kab: {}, khusus: {}, tes: {},
     hide: { toefl:false, tinggi:false, menikah:false, butawarna:false, str:false },
     toeflScore: "",
     usiaOn: true, gajiOnly: false,
@@ -864,7 +922,7 @@ window.__FORMASI_GZ__ = "H4sIAAAAAAACA+S965LjOJYm+Cqy/DEZaRaRmRFZ1V3V/+gpT3eGXHJ
         instansiCari: $("instansiCari").value, kabCari: $("kabCari").value,
         eventSel: $("eventSel").value, gajiMin: $("gajiMin").value, sortSel: $("sortSel").value,
         peng: Object.keys(S.peng), jen: Object.keys(S.jen), ins: Object.keys(S.ins),
-        prov: Object.keys(S.prov), kab: Object.keys(S.kab), khusus: Object.keys(S.khusus),
+        prov: Object.keys(S.prov), kab: Object.keys(S.kab), khusus: Object.keys(S.khusus), tes: Object.keys(S.tes),
         hide: S.hide, toeflScore: S.toeflScore, usiaOn: S.usiaOn, gajiOnly: S.gajiOnly,
         favOnly: S.favOnly, shown: S.shown, compare: S.compare.slice(),
         detail: openDetailId, anaMode: S.anaMode, tlEvent: S.tlEvent, tlInst: S.tlInst,
@@ -959,6 +1017,7 @@ window.__FORMASI_GZ__ = "H4sIAAAAAAACA+S965LjOJYm+Cqy/DEZaRaRmRFZ1V3V/+gpT3eGXHJ
     if(gm && gm !== "0") p.set("gaji", gm);
     if(S.gajiOnly) p.set("hg", "1");
     var kh = Object.keys(S.khusus); if(kh.length) p.set("kh", kh.join(","));
+    var tk = Object.keys(S.tes); if(tk.length) p.set("tes", tk.join(","));
     var hd = Object.keys(S.hide).filter(function(k){ return S.hide[k]; });
     if(hd.length) p.set("hide", hd.join(","));
     if(S.toeflScore) p.set("ts", S.toeflScore);
@@ -1223,6 +1282,13 @@ window.__FORMASI_GZ__ = "H4sIAAAAAAACA+S965LjOJYm+Cqy/DEZaRaRmRFZ1V3V/+gpT3eGXHJ
       .catch(function(){ TAHAPAN = window.__TAHAPAN_FALLBACK__ || null; })
       .then(function(){
         if(!TAHAPAN && window.__TAHAPAN_FALLBACK__) TAHAPAN = window.__TAHAPAN_FALLBACK__;
+        buildTesMap();
+        refreshTesCounts();
+        if(DATA){
+          var sh = S.shown;
+          applyFilters();
+          if(sh > S.shown){ S.shown = sh; render(); }
+        }
         initLinimasaControls();
         renderLinimasa();
       });
@@ -1349,6 +1415,12 @@ window.__FORMASI_GZ__ = "H4sIAAAAAAACA+S965LjOJYm+Cqy/DEZaRaRmRFZ1V3V/+gpT3eGXHJ
       return '<option value="' + i + '">' + esc(e.nama) + '</option>';
     }).join("");
 
+    // checklist tes: jumlah formasi dihitung dari klasifikasi tahapan;
+    // angkanya diperbarui lagi begitu tahapan.json selesai dimuat.
+    buildChecklist($("tesList"), TES_DEFS.map(function(d){ return d.label; }), tesFreq(), S.tes, {
+      keyFn: function(n, i){ return TES_DEFS[i].key; }
+    });
+
     renderJurusanChips();
     updateFavBtn();
   }
@@ -1435,7 +1507,7 @@ window.__FORMASI_GZ__ = "H4sIAAAAAAACA+S965LjOJYm+Cqy/DEZaRaRmRFZ1V3V/+gpT3eGXHJ
     $("eventSel").value = ""; $("instansiCari").value = ""; $("kabCari").value = "";
     $("gajiMin").value = "0"; $("sortSel").value = "gaji-desc";
     $("toeflScore").value = ""; S.toeflScore = "";
-    [S.peng, S.jen, S.ins, S.prov, S.kab, S.khusus].forEach(function(o){
+    [S.peng, S.jen, S.ins, S.prov, S.kab, S.khusus, S.tes].forEach(function(o){
       Object.keys(o).forEach(function(k){ delete o[k]; });
     });
     Object.keys(S.hide).forEach(function(k){ S.hide[k] = false; });
@@ -1444,7 +1516,7 @@ window.__FORMASI_GZ__ = "H4sIAAAAAAACA+S965LjOJYm+Cqy/DEZaRaRmRFZ1V3V/+gpT3eGXHJ
     saveFav();
     renderJurusanChips();
     updateFavBtn();
-    ["pengadaanList","jenisList","instansiList","provList","khususList"].forEach(function(id){
+    ["pengadaanList","jenisList","instansiList","provList","khususList","tesList"].forEach(function(id){
       var el = $(id);
       Array.prototype.forEach.call(el.querySelectorAll(".checkrow"), function(b){
         b.setAttribute("aria-pressed","false"); b.hidden = false;
@@ -1473,6 +1545,7 @@ window.__FORMASI_GZ__ = "H4sIAAAAAAACA+S965LjOJYm+Cqy/DEZaRaRmRFZ1V3V/+gpT3eGXHJ
     var insKeys = Object.keys(S.ins), jenKeys = Object.keys(S.jen);
     var provKeys = Object.keys(S.prov), kabKeys = Object.keys(S.kab);
     var khKeys = Object.keys(S.khusus).map(function(i){ return CAT_FILTERS[Number(i)].key; });
+    var tesKeys = Object.keys(S.tes);
     var myScore = parseFloat(String(S.toeflScore).replace(",", "."));
     var hasScore = !isNaN(myScore) && myScore > 0;
 
@@ -1503,6 +1576,13 @@ window.__FORMASI_GZ__ = "H4sIAAAAAAACA+S965LjOJYm+Cqy/DEZaRaRmRFZ1V3V/+gpT3eGXHJ
       }
       if(pKeys.length && !S.peng[r.p]) return false;
       if(ev !== "" && r.e !== Number(ev)) return false;
+      if(tesKeys.length){
+        var tt = tesByRek[r.r];
+        if(!tt) return false;
+        var tesOk = false;
+        for(var t2 = 0; t2 < tesKeys.length; t2++){ if(tt[tesKeys[t2]]){ tesOk = true; break; } }
+        if(!tesOk) return false;
+      }
       if(insKeys.length && !S.ins[r.i]) return false;
       if(jenKeys.length && !S.jen[r.jf]) return false;
       if(provKeys.length && !S.prov[provOf(r.l)]) return false;
@@ -1558,6 +1638,7 @@ window.__FORMASI_GZ__ = "H4sIAAAAAAACA+S965LjOJYm+Cqy/DEZaRaRmRFZ1V3V/+gpT3eGXHJ
     Object.keys(S.prov).forEach(function(k){ chip(k, function(){ delete S.prov[k]; syncChecklist($("provList"), S.prov); rebuildKab(); }); });
     Object.keys(S.kab).forEach(function(k){ chip(k, function(){ delete S.kab[k]; syncChecklist($("kabList"), S.kab); }); });
     Object.keys(S.khusus).forEach(function(k){ chip(CAT_FILTERS[Number(k)].label, function(){ delete S.khusus[k]; syncChecklist($("khususList"), S.khusus); }); });
+    Object.keys(S.tes).forEach(function(k){ var td = TES_BY_KEY[k]; if(td) chip(td.label, function(){ delete S.tes[k]; syncChecklist($("tesList"), S.tes); }); });
     if(S.hide.toefl) chip("Tanpa TOEFL/IELTS" + (S.toeflScore ? " > " + S.toeflScore : ""), function(){ S.hide.toefl = false; $("hideToefl").setAttribute("aria-pressed","false"); });
     if(S.hide.tinggi) chip("Tanpa Tinggi/BMI", function(){ S.hide.tinggi = false; $("hideTinggi").setAttribute("aria-pressed","false"); });
     if(S.hide.menikah) chip("Tanpa syarat belum menikah", function(){ S.hide.menikah = false; $("hideMenikah").setAttribute("aria-pressed","false"); });
@@ -1603,6 +1684,7 @@ window.__FORMASI_GZ__ = "H4sIAAAAAAACA+S965LjOJYm+Cqy/DEZaRaRmRFZ1V3V/+gpT3eGXHJ
       '<div class="card-mid"><div class="badges">' +
         '<span class="badge">' + esc(d.pengadaan) + '</span>' +
         '<span class="badge">' + esc(d.jenis) + '</span>' +
+        tesBadgesHTML(r) +
         (d.str ? '<span class="badge b-str">Butuh STR</span>' : '') + specBadges +
       '</div>' +
       '<span class="cmpwrap">Bandingkan <button type="button" class="cmpbox" data-cmp="' + d.id + '" aria-pressed="' + (inCmp ? "true" : "false") + '" aria-label="Pilih untuk dibandingkan">' + CHECK_SVG + '</button></span></div>' +
@@ -1695,6 +1777,7 @@ window.__FORMASI_GZ__ = "H4sIAAAAAAACA+S965LjOJYm+Cqy/DEZaRaRmRFZ1V3V/+gpT3eGXHJ
       '<div class="dhead">' + logoImgHTML("logo", logoOf(d.instansiIdx), d.instansi, false) +
       '<div class="badges"><span class="badge">' + esc(d.pengadaan) + '</span>' +
       '<span class="badge">' + esc(d.jenis) + '</span>' +
+      tesBadgesHTML(r) +
       (d.str ? '<span class="badge b-str">Butuh STR</span>' : '') + '</div></div>' +
       '<h2>' + esc(d.jabatan) + '</h2>' +
       '<div class="meta">' +
@@ -2191,7 +2274,7 @@ window.__FORMASI_GZ__ = "H4sIAAAAAAACA+S965LjOJYm+Cqy/DEZaRaRmRFZ1V3V/+gpT3eGXHJ
   function restoreAll(){
     // URL (tautan berbagi) didahulukan; kalau tidak ada, pakai simpanan sesi.
     var p = urlParams();
-    var fromUrl = !!(p && (p.get("q") || p.get("jur") || p.get("peng") || p.get("ins") || p.get("prov")));
+    var fromUrl = !!(p && (p.get("q") || p.get("jur") || p.get("peng") || p.get("ins") || p.get("prov") || p.get("tes")));
     var s = fromUrl ? null : readSaved();
     function setSel(obj, keys, listId){
       (keys || []).forEach(function(k){ obj[k] = true; });
@@ -2210,6 +2293,7 @@ window.__FORMASI_GZ__ = "H4sIAAAAAAACA+S965LjOJYm+Cqy/DEZaRaRmRFZ1V3V/+gpT3eGXHJ
       if(p.get("gaji")) $("gajiMin").value = p.get("gaji");
       if(p.get("hg")){ S.gajiOnly = true; $("gajiOnlyToggle").setAttribute("aria-pressed","true"); }
       if(p.get("kh")) setSel(S.khusus, p.get("kh").split(","), "khususList");
+      if(p.get("tes")) setSel(S.tes, p.get("tes").split(","), "tesList");
       if(p.get("hide")) p.get("hide").split(",").forEach(function(k){ if(k in S.hide) S.hide[k] = true; });
       if(p.get("ts")){ S.toeflScore = p.get("ts"); $("toeflScore").value = S.toeflScore; }
       if(p.get("sort")) $("sortSel").value = p.get("sort");
@@ -2231,6 +2315,7 @@ window.__FORMASI_GZ__ = "H4sIAAAAAAACA+S965LjOJYm+Cqy/DEZaRaRmRFZ1V3V/+gpT3eGXHJ
       setSel(S.ins, s.ins, "instansiList");
       setSel(S.prov, s.prov, "provList");
       setSel(S.khusus, s.khusus, "khususList");
+      setSel(S.tes, s.tes, "tesList");
       if(s.hide) Object.keys(s.hide).forEach(function(k){ if(k in S.hide) S.hide[k] = !!s.hide[k]; });
       S.toeflScore = s.toeflScore || "";
       $("toeflScore").value = S.toeflScore;
