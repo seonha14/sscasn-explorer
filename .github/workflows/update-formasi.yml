@@ -2,8 +2,8 @@ name: Update Formasi CASN
 
 on:
   schedule:
-    # Tiap hari jam 00:00 UTC = 07:00 WIB
-    - cron: '0 0 * * *'
+    # Tiap jam, menit ke-00 UTC = menit ke-00 WIB
+    - cron: '0 * * * *'
   workflow_dispatch: # biar bisa dipencet manual tombol Run
 
 permissions:
@@ -20,7 +20,10 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Fetch dari API BKN
+      - name: Fetch tahapan dari API BKN
+        run: python3 scripts/fetch-tahapan.py
+
+      - name: Fetch formasi dari API BKN
         run: python3 scripts/fetch-formasi.py
 
       - name: Commit kalau ada perubahan
@@ -28,19 +31,22 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add formasi.json
+          git add formasi.json tahapan.json updates.json
           # cuma commit kalau filenya berubah, biar nggak spam commit kosong
           if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
-            git commit -m "Update formasi: $(date -u +%Y-%m-%d)"
+            git commit -m "Update formasi: $(date -u +%Y-%m-%d\ %H:%M)"
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Siapkan folder deploy Cloudflare
         if: steps.commit.outputs.changed == 'true'
-        run: mkdir -p public && cp index.html formasi.json public/
+        run: |
+          mkdir -p public
+          cp index.html formasi.json tahapan.json updates.json public/
+          cp -r assets public/
 
       - name: Deploy ulang ke Cloudflare Pages
         if: steps.commit.outputs.changed == 'true'
